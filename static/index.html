@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S3 Cloud Upload</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --glass: rgba(255, 255, 255, 0.95);
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            color: #1f2937;
+        }
+
+        .card {
+            background: var(--glass);
+            padding: 2.5rem;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        h2 { 
+            margin-top: 0;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .upload-area {
+            border: 2px dashed #cbd5e1;
+            padding: 2.5rem 1rem;
+            border-radius: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 1.5rem;
+            display: block;
+            background: #f8fafc;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary);
+            background: #eff6ff;
+        }
+
+        #fileName {
+            color: #64748b;
+            font-size: 0.95rem;
+            margin: 0;
+        }
+
+        input[type="file"] { display: none; }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.4);
+        }
+
+        .btn:hover { 
+            background: var(--primary-hover);
+            box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.5);
+        }
+
+        .btn:active { transform: scale(0.98); }
+
+        /* Loading Spinner */
+        .spinner {
+            display: none;
+            width: 28px;
+            height: 28px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 15px auto;
+        }
+
+        @keyframes spin { 
+            0% { transform: rotate(0deg); } 
+            100% { transform: rotate(360deg); } 
+        }
+
+        #status { 
+            margin-top: 1rem; 
+            font-size: 0.9rem; 
+            font-weight: 500;
+        }
+
+        .status-success { color: #10b981; }
+        .status-error { color: #ef4444; }
+
+        #preview {
+            margin-top: 1.5rem;
+            width: 100%;
+            border-radius: 12px;
+            display: none;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+            border: 1px solid #e5e7eb;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>AWS S3 Upload</h2>
+        <p style="color: #6b7280; margin-bottom: 2rem;">Upload your images to the cloud</p>
+        
+        <label for="fileInput" class="upload-area" id="dropZone">
+            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 10px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            <p id="fileName">Drop image or click to browse</p>
+            <input type="file" id="fileInput" accept="image/*">
+        </label>
+
+        <button class="btn" onclick="uploadFile()">Upload Now</button>
+        
+        <div class="spinner" id="loader"></div>
+        <p id="status"></p>
+        
+        <img id="preview" src="" alt="S3 Preview">
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const fileNameDisplay = document.getElementById('fileName');
+        const status = document.getElementById('status');
+        const preview = document.getElementById('preview');
+        const loader = document.getElementById('loader');
+
+        // Update text when file is selected
+        fileInput.onchange = function() {
+            if (this.files.length > 0) {
+                fileNameDisplay.innerText = "Selected: " + this.files[0].name;
+                fileNameDisplay.style.color = "#4f46e5";
+            }
+        };
+
+        async function uploadFile() {
+            if (fileInput.files.length === 0) {
+                status.innerText = "⚠️ Please select a file first!";
+                status.className = "status-error";
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+
+            // Reset UI State
+            status.innerText = "Uploading to S3...";
+            status.className = "";
+            loader.style.display = "block";
+            preview.style.display = "none";
+
+            try {
+                const response = await fetch("/upload", {
+                    method: "POST",
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error("Upload failed");
+
+                const data = await response.json();
+                
+                // Success State
+                loader.style.display = "none";
+                status.innerText = "✅ Successfully uploaded to S3!";
+                status.className = "status-success";
+                preview.src = data.url;
+                preview.style.display = "block";
+            } catch (error) {
+                // Error State
+                loader.style.display = "none";
+                status.innerText = "❌ Error: Could not upload.";
+                status.className = "status-error";
+                console.error(error);
+            }
+        }
+    </script>
+</body>
+</html>
