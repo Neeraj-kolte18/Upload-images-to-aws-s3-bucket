@@ -1,2 +1,14 @@
 .env
 __pycache__/
+**/.__pycache__/
+*.pyc
+*.pyo
+**/myenv/
+myenv/
+**/myenv/
+venv/
+**/venv/
+env/
+**/env/
+*.env
+**/*.env
